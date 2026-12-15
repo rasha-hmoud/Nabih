@@ -2,7 +2,11 @@
 
 Nabih forecasts how much net cash a small or medium-sized business will have over the next 30 days, then turns that forecast into a plain warning: **Safe** or **At Risk** of running short on cash.
 
+**Live demo:** [nabih-cashflow on Azure](https://nabih-cashflow-dtacfaf5gyf2bdhc.westus3-01.azurewebsites.net). Upload a company's daily cash history to get the 30-day forecast and liquidity verdict.
+
 Team project, Saudi Digital Academy Data Science Bootcamp (2026). Team: Farah Alharbi, Maymunah Aljammaz, Fai Aldossery and Rasha Almutairi.
+
+**My contribution (Rasha):** data cleaning and preparation, feature engineering (the 30-feature set), training the XGBoost model, and evaluating it with chronological validation and the leakage audit.
 
 **At a glance**
 
