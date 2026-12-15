@@ -1,3 +1,5 @@
+![Nabih: AI cash flow forecasting](docs/images/nabih_banner.jpg)
+
 # Nabih (نبيه): SME Cash-Flow Forecasting & Early Liquidity-Risk Detection
 
 Nabih forecasts how much net cash a small or medium-sized business will have over the next 30 days, then turns that forecast into a plain warning: **Safe** or **At Risk** of running short on cash.
@@ -8,7 +10,23 @@ Team project, Saudi Digital Academy Data Science Bootcamp (2026). Team: Farah Al
 
 **My contribution (Rasha):** data cleaning and preparation, feature engineering (the 30-feature set), training the XGBoost model, and evaluating it with chronological validation and the leakage audit.
 
-**At a glance**
+## How it works
+
+![How Nabih works: upload data, validation and preparation, 30-day AI forecast, liquidity classification](docs/images/nabih_how_it_works.jpg)
+
+1. **Upload:** the business uploads its daily cash history (CSV or Excel).
+2. **Validate and prepare:** the data is checked and cleaned, and the 30 features are built.
+3. **Forecast:** the XGBoost model predicts net cash flow for the next 30 days.
+4. **Classify liquidity:** the forecast becomes a Safe / At Risk verdict with a risk score.
+
+<details>
+<summary><b>Project poster</b></summary>
+
+![Nabih project poster](docs/images/nabih_poster.jpg)
+
+</details>
+
+## At a glance
 
 | | |
 |---|---|
@@ -41,7 +59,8 @@ Nabih/
 │   ├── risk_layer_test_30.csv          daily Safe / At Risk verdicts
 │   └── figures/                        charts used in this README
 ├── docs/
-│   └── final_feature_list.json         the 30 features: type, description, source window
+│   ├── final_feature_list.json         the 30 features: type, description, source window
+│   └── images/                         banner and poster
 ├── requirements.txt
 └── README.md
 ```
