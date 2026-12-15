@@ -30,7 +30,7 @@ import pandas as pd
 warnings.filterwarnings("ignore")
 
 from feature_engineering_30 import SELECTED_FEATURES_30, TARGET
-from final_pipeline_30 import (HERE, XGB_PARAMS, chronological_split,
+from final_pipeline_30 import (RESULTS_DIR, XGB_PARAMS, chronological_split,
                                per_company, predict, prepare, score, train_model)
 
 FOLDS = [
@@ -99,7 +99,7 @@ def main():
            "production_fold": PRODUCTION_FOLD,
            "final_test_metrics": results[PRODUCTION_FOLD]["test"],
            "final_test_per_company": per_co.round(4).to_dict(orient="index")}
-    path = os.path.join(HERE, "final_model_metrics.json")
+    path = os.path.join(RESULTS_DIR, "final_model_metrics.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=2)
     print(f"\nSaved: {path}")

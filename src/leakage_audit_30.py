@@ -42,7 +42,7 @@ from feature_engineering_30 import (CALENDAR_FEATURES, FINANCIAL_FEATURES,
                                     build_features_30, load_dataset)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_PATH = os.path.join(HERE, "sme_cashflow_dataset.csv")
+DATA_PATH = os.path.join(os.path.dirname(HERE), "data", "sme_cashflow_dataset.csv")
 FINANCIAL_COLUMNS = ["cash_inflow", "cash_outflow", "opening_balance",
                      "closing_balance", "net_cash_flow", "salary_effect", TARGET]
 TOL = 1e-9

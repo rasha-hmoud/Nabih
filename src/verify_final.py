@@ -10,6 +10,7 @@ import pandas as pd
 
 warnings.filterwarnings("ignore")
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 from feature_engineering_30 import (CALENDAR_FEATURES, FINANCIAL_FEATURES,
@@ -26,11 +27,11 @@ def ck(name, ok, detail=""):
     checks.append((name, bool(ok), detail))
 
 
-EXPECTED = ["feature_engineering_30.py", "final_pipeline_30.py", "leakage_audit_30.py",
-            "compare_30_model.py", "final_feature_list.json", "final_model_metrics.json",
+EXPECTED = ["src/feature_engineering_30.py", "src/final_pipeline_30.py", "src/leakage_audit_30.py",
+            "src/compare_30_model.py", "docs/final_feature_list.json", "results/final_model_metrics.json",
             "README.md"]
-ck("all 7 deliverables exist", all(os.path.exists(os.path.join(HERE, f)) for f in EXPECTED),
-   ", ".join(f for f in EXPECTED if not os.path.exists(os.path.join(HERE, f))) or "none missing")
+ck("all 7 deliverables exist", all(os.path.exists(os.path.join(ROOT, f)) for f in EXPECTED),
+   ", ".join(f for f in EXPECTED if not os.path.exists(os.path.join(ROOT, f))) or "none missing")
 
 # ---- 1. all 30 features exist ---------------------------------------------
 df = prepare()
@@ -42,9 +43,9 @@ ck("13 calendar + 17 financial = 30, no overlap",
    and set(CALENDAR_FEATURES) | set(FINANCIAL_FEATURES) == set(SELECTED_FEATURES_30))
 ck("feature list unchanged from the approved 30",
    sorted(SELECTED_FEATURES_30) == sorted(json.load(
-       open(os.path.join(HERE, "final_feature_list.json")))["features"]
+       open(os.path.join(ROOT, "docs", "final_feature_list.json")))["features"]
        and [f["name"] for f in json.load(
-           open(os.path.join(HERE, "final_feature_list.json")))["features"]]))
+           open(os.path.join(ROOT, "docs", "final_feature_list.json")))["features"]]))
 
 # ---- 2. no feature outside the 30 reaches the model -----------------------
 tr, va, te = chronological_split(df)
@@ -119,7 +120,7 @@ ck("test partition is built after the model is fitted in main()",
    src.index("model = train_model(tr, va)") < src.index('("test", te)'))
 
 # ---- 8. metrics file -------------------------------------------------------
-m = json.load(open(os.path.join(HERE, "final_model_metrics.json")))
+m = json.load(open(os.path.join(ROOT, "results", "final_model_metrics.json")))
 ck("metrics json has 3 folds with train/val/test + mean/std",
    len(m["folds"]) == 3 and all(k in m["test_across_folds"]["R2"] for k in ("folds", "mean", "std"))
    and all(mm in m["final_test_metrics"] for mm in ("R2", "MAE", "RMSE", "WAPE")),

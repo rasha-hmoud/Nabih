@@ -37,7 +37,10 @@ from feature_engineering_30 import (HORIZON, SELECTED_FEATURES_30, TARGET,
                                     build_features_30, load_dataset)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_PATH = os.path.join(HERE, "sme_cashflow_dataset.csv")
+ROOT = os.path.dirname(HERE)
+DATA_PATH = os.path.join(ROOT, "data", "sme_cashflow_dataset.csv")
+RESULTS_DIR = os.path.join(ROOT, "results")
+MODELS_DIR = os.path.join(ROOT, "models")
 
 # --- production split (fold C). Purge = HORIZON days between segments -------
 TRAIN_END = "2024-03-31"
@@ -146,6 +149,8 @@ def risk_layer(part, pred, threshold_days: float = 30.0) -> pd.DataFrame:
 
 # ---------------------------------------------------------------------------
 def main():
+    os.makedirs(RESULTS_DIR, exist_ok=True)
+    os.makedirs(MODELS_DIR, exist_ok=True)
     df = prepare()
     tr, va, te = chronological_split(df)
 
@@ -176,16 +181,16 @@ def main():
 
     pd.DataFrame({"company_id": te.company_id.values, "date": te.date.values,
                   "y_true": te[TARGET].values, "y_pred": pred_te}
-                 ).to_csv(os.path.join(HERE, "predictions_test_30.csv"), index=False)
+                 ).to_csv(os.path.join(RESULTS_DIR, "predictions_test_30.csv"), index=False)
     rl = risk_layer(te, pred_te)
-    rl.to_csv(os.path.join(HERE, "risk_layer_test_30.csv"), index=False)
+    rl.to_csv(os.path.join(RESULTS_DIR, "risk_layer_test_30.csv"), index=False)
     print(f"\nRisk layer: {(rl.Liquidity_Risk_30D == 'At Risk').mean():.1%} of test days "
           f"flagged At Risk")
 
-    model.save_model(os.path.join(HERE, "model_30.json"))
-    with open(os.path.join(HERE, "final_model_metrics_production_fold.json"), "w") as f:
+    model.save_model(os.path.join(MODELS_DIR, "model_30.json"))
+    with open(os.path.join(RESULTS_DIR, "final_model_metrics_production_fold.json"), "w") as f:
         json.dump(results, f, indent=2)
-    print("\nSaved: model_30.json, predictions_test_30.csv, risk_layer_test_30.csv")
+    print("\nSaved: models/model_30.json, results/predictions_test_30.csv, results/risk_layer_test_30.csv")
 
 
 if __name__ == "__main__":

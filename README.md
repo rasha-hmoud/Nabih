@@ -18,7 +18,43 @@ Team project, Saudi Digital Academy Data Science Bootcamp (2026). Team: Farah Al
 | Risk warning agreement | **97.4%** of test days get the same Safe / At Risk verdict as the actual cash flow would give (At Risk precision 94.2%, recall 92.1%) |
 | Leakage audit | **PASS**, with a control test that proves the audit can fail |
 
-![Forecast vs actual](results/forecast_vs_actual.png)
+![Forecast vs actual](results/figures/forecast_vs_actual.png)
+
+## Project structure
+
+```
+Nabih/
+├── data/
+│   └── sme_cashflow_dataset.csv        dataset (6 synthetic SMEs, 10,956 daily rows)
+├── src/
+│   ├── feature_engineering_30.py       builds the 30 features (calendar + financial)
+│   ├── final_pipeline_30.py            load → features → split → train → predict → risk layer
+│   ├── compare_30_model.py             three-fold stability evaluation
+│   ├── leakage_audit_30.py             four-test leakage audit (exit code 0 = pass)
+│   └── verify_final.py                 21-point delivery checklist
+├── models/
+│   └── model_30.json                   trained XGBoost production model
+├── results/
+│   ├── final_model_metrics.json        metrics for all folds, mean and std
+│   ├── final_model_metrics_production_fold.json
+│   ├── predictions_test_30.csv         test-period forecasts
+│   ├── risk_layer_test_30.csv          daily Safe / At Risk verdicts
+│   └── figures/                        charts used in this README
+├── docs/
+│   └── final_feature_list.json         the 30 features: type, description, source window
+├── requirements.txt
+└── README.md
+```
+
+## Quick start
+
+```bash
+pip install -r requirements.txt
+python3 src/leakage_audit_30.py     # PASS / FAIL, exit code 0 on pass
+python3 src/final_pipeline_30.py    # trains the production model, writes predictions + risk layer
+python3 src/compare_30_model.py     # three-fold stability report
+python3 src/verify_final.py         # runs the full delivery checklist
+```
 
 ---
 
@@ -82,7 +118,7 @@ Accounting identities hold exactly: `net = inflow − outflow`, `closing = openi
 | `yoy_target` | [t−364, t−335] |
 | `yoy_growth`, `yoy_target_scaled` | [t−394, t−335] and [t−29, t] |
 
-Full descriptions in `final_feature_list.json`.
+Full descriptions in `docs/final_feature_list.json`.
 
 **Note on the `fwd30_*` block.** These describe the calendar of the next 30 days — how many paydays, weekends and tax dates it contains, and where it sits in the seasonal year. That is wall-calendar arithmetic available on day t, and it is built on a standalone date index that never joins the financial data. Test T3 below proves it empirically. In production these schedules come from the client's own payroll and filing configuration.
 
@@ -119,7 +155,7 @@ Two earlier folds (A: cutoff 2023-03-31, B: cutoff 2023-09-30) are evaluated und
 
 ## 8. Leakage-audit result
 
-**PASS — no future-data leakage detected.** Run `python3 leakage_audit_30.py` (exit code 0 = pass).
+**PASS — no future-data leakage detected.** Run `python3 src/leakage_audit_30.py` (exit code 0 = pass).
 
 The audit is empirical, not name-based:
 
@@ -188,33 +224,8 @@ On the test period this flags **18.9%** of days as At Risk, concentrated in the 
 
 Against the verdict the *actual* future cash flow would give, the forecast-based warning agrees on **97.4%** of test days. For the At Risk class, precision is 94.2% and recall is 92.1%.
 
-![Risk layer example](results/risk_layer_example.png)
+![Risk layer example](results/figures/risk_layer_example.png)
 
-## 11. Files
-
-| File | Purpose |
-|---|---|
-| `feature_engineering_30.py` | The 30 features, calendar and financial blocks kept separate |
-| `final_pipeline_30.py` | End-to-end: load → features → split → train → predict → evaluate |
-| `leakage_audit_30.py` | Four-test empirical audit, exits non-zero on failure |
-| `compare_30_model.py` | Three-fold evaluation with mean/std |
-| `verify_final.py` | 21-point checklist: features, purge gaps, target alignment, audit, reproducibility |
-| `final_feature_list.json` | The 30 names, types, descriptions and source windows |
-| `final_model_metrics.json` | All fold metrics, aggregates, final test metrics |
-| `final_model_metrics_production_fold.json` | Train / validation / test metrics of the production model |
-| `model_30.json` | The trained production model (XGBoost) |
-| `predictions_test_30.csv`, `risk_layer_test_30.csv` | Test-period forecasts and the risk verdict for each day |
-| `results/` | Charts used in this README |
-| `sme_cashflow_dataset.csv` | The dataset (10,956 × 12) |
-
-## 12. Reproducing
-
-```bash
-pip install -r requirements.txt
-python3 leakage_audit_30.py     # PASS / FAIL, exit code 0 on pass
-python3 final_pipeline_30.py    # trains the production model, writes predictions + risk layer
-python3 compare_30_model.py     # three-fold stability report, writes final_model_metrics.json
-python3 verify_final.py         # runs the full delivery checklist
-```
+## 11. Reproducibility
 
 Requires `numpy`, `pandas`, `scikit-learn`, `xgboost`. All randomness is seeded (`random_state=42`); the same data produces the same metrics.
