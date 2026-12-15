@@ -1,6 +1,20 @@
-# SME Cash-Flow Forecasting & Early Liquidity-Risk Detection
+# Nabih (نبيه): SME Cash-Flow Forecasting & Early Liquidity-Risk Detection
 
-Final project version — 30-feature model.
+Nabih forecasts how much net cash a small or medium-sized business will have over the next 30 days, then turns that forecast into a plain warning: **Safe** or **At Risk** of running short on cash.
+
+Team project, Saudi Digital Academy Data Science Bootcamp (2026). Team: Farah Alharbi, Maymunah Aljammaz, Fai Aldossery and Rasha Almutairi.
+
+**At a glance**
+
+| | |
+|---|---|
+| Model | XGBoost regressor, 30 features (13 calendar + 17 financial) |
+| Test R² | **0.85** (production fold, scored once) |
+| Test MAE | **41,627 SAR** per 30-day window |
+| Risk warning agreement | **97.4%** of test days get the same Safe / At Risk verdict as the actual cash flow would give (At Risk precision 94.2%, recall 92.1%) |
+| Leakage audit | **PASS**, with a control test that proves the audit can fail |
+
+![Forecast vs actual](results/forecast_vs_actual.png)
 
 ---
 
@@ -30,7 +44,7 @@ Strictly forward-looking and starting at **t+1** — the current day is excluded
 
 ## 4. Dataset
 
-6 SMEs × 1,826 daily observations, 2021-01-01 → 2025-12-31 (10,956 rows), amounts in SAR. Three business behaviour patterns — stable-growing, seasonal, volatile — with two companies each at different scales.
+6 synthetic SMEs × 1,826 daily observations, 2021-01-01 → 2025-12-31 (10,956 rows), amounts in SAR. The data is synthetic because real SME transactions are confidential, so the figures below describe the method and are not a guarantee of performance on real businesses. Three business behaviour patterns — stable-growing, seasonal, volatile — with two companies each at different scales.
 
 Accounting identities hold exactly: `net = inflow − outflow`, `closing = opening + net`, `opening[t] = closing[t−1]`.
 
@@ -168,6 +182,10 @@ Liquidity_Risk_Score  = clip(100 * (1 - projected_coverage / 60), 0, 100)
 
 On the test period this flags **18.9%** of days as At Risk, concentrated in the two companies whose economics genuinely deteriorate — non-trivial, and driven by the forecast rather than by the current balance alone.
 
+Against the verdict the *actual* future cash flow would give, the forecast-based warning agrees on **97.4%** of test days. For the At Risk class, precision is 94.2% and recall is 92.1%.
+
+![Risk layer example](results/risk_layer_example.png)
+
 ## 11. Files
 
 | File | Purpose |
@@ -176,16 +194,23 @@ On the test period this flags **18.9%** of days as At Risk, concentrated in the 
 | `final_pipeline_30.py` | End-to-end: load → features → split → train → predict → evaluate |
 | `leakage_audit_30.py` | Four-test empirical audit, exits non-zero on failure |
 | `compare_30_model.py` | Three-fold evaluation with mean/std |
+| `verify_final.py` | 21-point checklist: features, purge gaps, target alignment, audit, reproducibility |
 | `final_feature_list.json` | The 30 names, types, descriptions and source windows |
 | `final_model_metrics.json` | All fold metrics, aggregates, final test metrics |
+| `final_model_metrics_production_fold.json` | Train / validation / test metrics of the production model |
+| `model_30.json` | The trained production model (XGBoost) |
+| `predictions_test_30.csv`, `risk_layer_test_30.csv` | Test-period forecasts and the risk verdict for each day |
+| `results/` | Charts used in this README |
 | `sme_cashflow_dataset.csv` | The dataset (10,956 × 12) |
 
 ## 12. Reproducing
 
 ```bash
+pip install -r requirements.txt
 python3 leakage_audit_30.py     # PASS / FAIL, exit code 0 on pass
 python3 final_pipeline_30.py    # trains the production model, writes predictions + risk layer
 python3 compare_30_model.py     # three-fold stability report, writes final_model_metrics.json
+python3 verify_final.py         # runs the full delivery checklist
 ```
 
 Requires `numpy`, `pandas`, `scikit-learn`, `xgboost`. All randomness is seeded (`random_state=42`); the same data produces the same metrics.

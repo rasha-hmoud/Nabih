@@ -28,7 +28,7 @@ def ck(name, ok, detail=""):
 
 EXPECTED = ["feature_engineering_30.py", "final_pipeline_30.py", "leakage_audit_30.py",
             "compare_30_model.py", "final_feature_list.json", "final_model_metrics.json",
-            "FINAL_README.md"]
+            "README.md"]
 ck("all 7 deliverables exist", all(os.path.exists(os.path.join(HERE, f)) for f in EXPECTED),
    ", ".join(f for f in EXPECTED if not os.path.exists(os.path.join(HERE, f))) or "none missing")
 
