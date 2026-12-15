@@ -9,10 +9,10 @@ A forecasting and decision-support system for small and medium-sized enterprises
 - How much net cash flow is expected over the next 30 days?
 - Will there be enough liquidity to cover upcoming expenses?
 - Is a cash-flow gap likely?
-- Is the business currently **Safe** or **At Risk**?
+- Is the business **Safe**, **Moderate** or **At Risk** over the next 30 days?
 - Which patterns in historical cash flow are driving that risk?
 
-The forecast feeds a downstream risk layer that converts a predicted cash-flow figure into a liquidity verdict an owner can act on.
+The forecast feeds a downstream risk layer that converts a predicted cash-flow figure into a liquidity level.
 
 ## 2. Target definition
 
@@ -28,7 +28,7 @@ Strictly forward-looking and starting at **t+1** — the current day is excluded
 
 ## 4. Dataset
 
-6 synthetic SMEs × 1,826 daily observations, 2021-01-01 → 2025-12-31 (10,956 rows), amounts in SAR. The data is synthetic because real SME transactions are confidential, so the figures below describe the method and are not a guarantee of performance on real businesses. Three business behaviour patterns — stable-growing, seasonal, volatile — with two companies each at different scales.
+6 synthetic SMEs × 1,826 daily observations, 2021-01-01 → 2025-12-31 (10,956 rows), amounts in SAR. Three business behaviour patterns — stable-growing, seasonal, volatile — with two companies each at different scales.
 
 Accounting identities hold exactly: `net = inflow − outflow`, `closing = opening + net`, `opening[t] = closing[t−1]`.
 
@@ -64,7 +64,7 @@ Accounting identities hold exactly: `net = inflow − outflow`, `closing = openi
 
 Full descriptions in `docs/final_feature_list.json`.
 
-**Note on the `fwd30_*` block.** These describe the calendar of the next 30 days — how many paydays, weekends and tax dates it contains, and where it sits in the seasonal year. That is wall-calendar arithmetic available on day t, and it is built on a standalone date index that never joins the financial data. Test T3 below proves it empirically. In production these schedules come from the client's own payroll and filing configuration.
+**Note on the `fwd30_*` block.** These describe the calendar of the next 30 days — how many paydays, weekends and tax dates it contains, and where it sits in the seasonal year. They are calendar arithmetic available on day t, built on a date index that never joins the financial data (see test T3 below).
 
 **Target normaliser.** The model learns `target / (30 × trailing 30-day mean inflow)` and converts back to SAR immediately. Gradient-boosted trees cannot extrapolate a growing absolute level beyond the training range; the ratio formulation removes that failure mode. The scale is trailing-only and is **not** a model feature.
 
@@ -108,13 +108,11 @@ The audit is empirical, not name-based:
 | T1 future-perturbation | Corrupt every financial column after 2024-06-30, rebuild, compare the 7,662 rows at or before the cut | 0 of 30 features changed |
 | T2 target-perturbation | Replace the target with noise, rebuild, compare all rows | 0 of 30 features changed |
 | T3 corrupt-all-financials | Replace all financial columns with noise | 13 calendar features frozen, 17 financial moved — exactly as declared |
-| T4 control | Inject a deliberate `shift(-5)` leak and confirm T1 catches it | Detected (moved by 11,339,171) — the detector is live |
+| T4 control | Inject a deliberate `shift(-5)` leak and confirm T1 catches it | Detected (moved by 11,339,171) |
 
 Plus: YoY window spans recomputed from the raw NumPy series (`yoy_target` spans [t−364, t−335]; its newest index is 335 days before t), calendar determinism (identical across all companies on every date), NaNs confined to per-company warm-up, and target alignment verified to 0.0000 SAR.
 
-T4 matters most. An audit that passes everything is worthless unless you prove it can fail.
-
-**One disclosure.** `fwd30_is_payday` and `fwd30_is_tax` encode a known business schedule (27th; 15 Jan/Apr/Jul/Oct). This is not future financial information, but it does assume the schedule is known — true for a bookkeeping product with access to the client's payroll calendar, and worth stating rather than leaving for a reviewer to find. Ramadan and Eid dates depend on moon sighting and are known in advance to within ±1 day; since `fwd30_in_ramadan` is a fraction over 30 days, a one-day error shifts it by at most 1/30.
+**Known schedules.** `fwd30_is_payday` and `fwd30_is_tax` use a fixed business schedule (salary on the 27th; VAT/zakat on 15 Jan/Apr/Jul/Oct). Ramadan and Eid dates are known in advance to within ±1 day, which shifts `fwd30_in_ramadan` by at most 1/30.
 
 ## 9. Final performance
 
@@ -127,7 +125,7 @@ T4 matters most. An audit that passes everything is worthless unless you prove i
 | RMSE | 40,402 | 60,970 | **53,291** |
 | WAPE | 0.2936 | 0.4510 | **0.3745** |
 
-Train-to-test R² gap of **+0.032** — the model generalises rather than memorises.
+Train-to-test R² gap: **+0.032**.
 
 **Baseline comparison (same test set, `python3 src/baselines_30.py`):**
 
@@ -151,7 +149,7 @@ XGBoost cuts MAE by 14% against the linear model and by 44% against the seasonal
 | C006 | 0.759 | 27,021 | 35,219 | 0.447 |
 | C003 | 0.706 | 65,935 | 74,550 | 0.494 |
 
-The stable and cleanly seasonal businesses are the most predictable; the volatile pair is hardest, as expected.
+Stable and seasonal businesses are the most predictable; the volatile pair is the hardest.
 
 **Stability across three chronological folds (test segments):**
 
@@ -162,7 +160,7 @@ The stable and cleanly seasonal businesses are the most predictable; the volatil
 | RMSE | 75,985 | 74,564 | 53,291 | 67,947 | 10,379 |
 | WAPE | 0.6499 | 0.5227 | 0.3745 | 0.5157 | 0.1125 |
 
-**Read this honestly.** Test R² ranges 0.49 → 0.85 across periods. Folds A and B train on less history (2.25 and 2.75 years versus 3.25) and face harder test windows. The 0.85 figure is the production fold, not a guaranteed expectation. A realistic operating range for this system is **R² 0.5–0.85 depending on regime**, and accuracy should be re-measured as new data arrives rather than assumed constant.
+Test R² ranges from 0.49 to 0.85 across folds. Folds A and B train on less history (2.25 and 2.75 years, against 3.25 for fold C).
 
 ## 10. Downstream risk layer
 
@@ -171,13 +169,21 @@ Derived **after** prediction — these are not columns in the dataset and not mo
 ```
 projected_balance_30d = closing_balance + predicted_30d_net_cash_flow
 projected_coverage    = projected_balance_30d / mean daily outflow (trailing 30d)
-Liquidity_Risk_30D    = "At Risk" if projected_coverage < 30 days else "Safe"
+Liquidity_Risk_30D    = "At Risk"   if projected_coverage < 15 days or projected_balance_30d < 0
+                        "Moderate"  if 15 <= projected_coverage < 30 days
+                        "Safe"      if projected_coverage >= 30 days
 Liquidity_Risk_Score  = clip(100 * (1 - projected_coverage / 60), 0, 100)
 ```
 
-On the test period this flags **18.9%** of days as At Risk, concentrated in the two companies whose economics genuinely deteriorate — non-trivial, and driven by the forecast rather than by the current balance alone.
+On the test period: **Safe 81.1%**, **Moderate 14.2%**, **At Risk 4.7%** of days. Moderate and At Risk days come from companies C003 and C004.
 
-Against the verdict the *actual* future cash flow would give, the forecast-based warning agrees on **97.4%** of test days. For the At Risk class, precision is 94.2% and recall is 92.1%.
+The forecast-based level matches the level the *actual* cash flow gives on **94.9%** of test days:
+
+| Level | Precision | Recall |
+|---|---|---|
+| Safe | 0.981 | 0.986 |
+| Moderate | 0.781 | 0.847 |
+| At Risk | 0.896 | 0.676 |
 
 ![Risk layer example](../results/figures/risk_layer_example.png)
 

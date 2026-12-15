@@ -28,7 +28,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.metrics import mean_absolute_error, precision_score, r2_score, recall_score
 from xgboost import XGBRegressor
 
 warnings.filterwarnings("ignore")
@@ -131,7 +131,33 @@ def per_company(part, pred) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Downstream risk layer (derived AFTER prediction; not part of training)
 # ---------------------------------------------------------------------------
-def risk_layer(part, pred, threshold_days: float = 30.0) -> pd.DataFrame:
+SAFE_DAYS = 30.0       # projected coverage >= 30 days            -> Safe
+AT_RISK_DAYS = 15.0    # projected coverage < 15 days or negative -> At Risk; in between -> Moderate
+
+
+def liquidity_level(projected_balance, coverage_days) -> np.ndarray:
+    """Three liquidity levels from the projected balance and days of coverage."""
+    projected_balance = np.asarray(projected_balance, float)
+    coverage_days = np.asarray(coverage_days, float)
+    at_risk = (coverage_days < AT_RISK_DAYS) | (projected_balance < 0)
+    safe = (coverage_days >= SAFE_DAYS) & ~at_risk
+    return np.where(at_risk, "At Risk", np.where(safe, "Safe", "Moderate"))
+
+
+def risk_agreement(part, pred) -> dict:
+    """Compare the forecast-based level with the level the actual cash flow gives."""
+    pred_lvl = risk_layer(part, pred)["Liquidity_Risk_30D"].values
+    true_lvl = risk_layer(part, part[TARGET].values)["Liquidity_Risk_30D"].values
+    out = {"agreement": float((pred_lvl == true_lvl).mean())}
+    for lvl in ["Safe", "Moderate", "At Risk"]:
+        t, p = true_lvl == lvl, pred_lvl == lvl
+        out[lvl] = {"precision": float(precision_score(t, p, zero_division=0)),
+                    "recall": float(recall_score(t, p, zero_division=0)),
+                    "share_predicted": float(p.mean()), "share_actual": float(t.mean())}
+    return out
+
+
+def risk_layer(part, pred) -> pd.DataFrame:
     """Turn a cash-flow forecast into a liquidity verdict."""
     daily_out = part["closing_balance"].values / part["days_of_coverage"].values
     projected = part["closing_balance"].values + pred
@@ -141,9 +167,10 @@ def risk_layer(part, pred, threshold_days: float = 30.0) -> pd.DataFrame:
         "date": part.date.values,
         "day_of_coverage": part["days_of_coverage"].values.round(1),
         "predicted_30d_net_cash_flow": pred.round(0),
+        "projected_balance_30d": projected.round(0),
         "projected_coverage_30d": cov_pred.round(1),
         "Liquidity_Risk_Score": np.clip(100.0 * (1 - cov_pred / 60.0), 0, 100).round(0),
-        "Liquidity_Risk_30D": np.where(cov_pred < threshold_days, "At Risk", "Safe"),
+        "Liquidity_Risk_30D": liquidity_level(projected, cov_pred),
     })
 
 
@@ -184,8 +211,14 @@ def main():
                  ).to_csv(os.path.join(RESULTS_DIR, "predictions_test_30.csv"), index=False)
     rl = risk_layer(te, pred_te)
     rl.to_csv(os.path.join(RESULTS_DIR, "risk_layer_test_30.csv"), index=False)
-    print(f"\nRisk layer: {(rl.Liquidity_Risk_30D == 'At Risk').mean():.1%} of test days "
-          f"flagged At Risk")
+    shares = rl.Liquidity_Risk_30D.value_counts(normalize=True)
+    print("\nRisk layer (share of test days): " + ", ".join(
+        f"{lvl} {shares.get(lvl, 0):.1%}" for lvl in ["Safe", "Moderate", "At Risk"]))
+    agree = risk_agreement(te, pred_te)
+    print(f"Liquidity level matches the actual outcome on {agree['agreement']:.1%} of test days")
+    for lvl in ["Safe", "Moderate", "At Risk"]:
+        print(f"  {lvl:9s} precision {agree[lvl]['precision']:.3f}  recall {agree[lvl]['recall']:.3f}")
+    results["risk_layer"] = agree
 
     model.save_model(os.path.join(MODELS_DIR, "model_30.json"))
     with open(os.path.join(RESULTS_DIR, "final_model_metrics_production_fold.json"), "w") as f:
