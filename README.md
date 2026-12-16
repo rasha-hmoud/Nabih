@@ -1,6 +1,6 @@
 ![Nabih: AI cash flow forecasting](docs/images/nabih_banner.jpg)
 
-# Nabih (نبيه): SME Cash-Flow Forecasting & Early Liquidity-Risk Detection
+# Nabih: SME Cash-Flow Forecasting & Early Liquidity-Risk Detection
 
 Nabih forecasts how much net cash a small or medium-sized business will have over the next 30 days, then turns that forecast into a liquidity level: **Safe**, **Moderate** or **At Risk**.
 
